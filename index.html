@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Folder Game Launcher</title>
+
+<style>
+body {
+  margin:0;
+  font-family:Arial;
+  background:#0f0f0f;
+  color:white;
+}
+
+header {
+  display:flex;
+  gap:10px;
+  padding:10px;
+  background:#1c1c1c;
+}
+
+button { padding:10px; cursor:pointer; }
+
+#grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,180px);
+  gap:15px;
+  padding:20px;
+}
+
+.card {
+  background:#222;
+  border-radius:10px;
+  cursor:pointer;
+  text-align:center;
+}
+
+.card img {
+  width:100%;
+  height:120px;
+  object-fit:cover;
+}
+
+/* ADMIN */
+#admin {
+  display:none;
+  position:fixed;
+  top:0; left:0;
+  width:100%; height:100%;
+  background:#111;
+  z-index:9999;
+  padding:20px;
+}
+
+/* PLAYER */
+#player {
+  display:none;
+  position:fixed;
+  top:0; left:0;
+  width:100%; height:100%;
+  background:black;
+  z-index:999;
+}
+
+iframe {
+  width:100%;
+  height:100%;
+  border:none;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <button onclick="filter('games')">Games</button>
+  <button onclick="filter('mygames')">My Games</button>
+  <button onclick="filter('other')">Other</button>
+  <button onclick="openAdmin()">Admin</button>
+</header>
+
+<div id="grid"></div>
+
+<!-- PLAYER -->
+<div id="player">
+  <button onclick="closePlayer()">Close</button>
+  <button onclick="toggleFull()">Fullscreen</button>
+  <iframe id="frame"></iframe>
+</div>
+
+<!-- ADMIN -->
+<div id="admin">
+
+  <h2>Admin Panel</h2>
+
+  <input id="pass" placeholder="password">
+  <button onclick="login()">Login</button>
+
+  <div id="panel" style="display:none;">
+
+    <h3>Add Game From Folder</h3>
+
+    <input id="title" placeholder="title"><br><br>
+
+    <!-- 📁 THIS IS THE FOLDER PICKER -->
+    <input type="file" id="file"><br><br>
+
+    <input id="thumb" placeholder="thumbnail https"><br><br>
+
+    <select id="cat">
+      <option value="games">games</option>
+      <option value="mygames">mygames</option>
+      <option value="other">other</option>
+    </select>
+
+    <br><br>
+
+    <button onclick="add()">ADD GAME</button>
+    <button onclick="exitAdmin()">EXIT ADMIN</button>
+
+    <h3>Items</h3>
+    <div id="list"></div>
+
+  </div>
+</div>
+
+<script>
+
+let items = JSON.parse(localStorage.getItem("items") || "[]");
+let view = "games";
+
+function save(){
+  localStorage.setItem("items", JSON.stringify(items));
+}
+
+/* MENU */
+function filter(cat){
+  view = cat;
+  document.getElementById("admin").style.display = "none";
+  render();
+}
+
+/* RENDER */
+function render(){
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+
+  items.forEach((item, index)=>{
+    if(item.cat !== view) return;
+
+    let div = document.createElement("div");
+    div.className = "card";
+
+    div.innerHTML = `
+      <img src="${item.img || ''}">
+      <p>${item.title}</p>
+    `;
+
+    div.onclick = ()=> play(item.url);
+
+    grid.appendChild(div);
+  });
+}
+
+/* PLAY FILE FROM FOLDER */
+function play(url){
+  document.getElementById("frame").src = url;
+  document.getElementById("player").style.display = "block";
+}
+
+/* CLOSE */
+function closePlayer(){
+  document.getElementById("frame").src = "";
+  document.getElementById("player").style.display = "none";
+}
+
+/* FULLSCREEN */
+function toggleFull(){
+  const frame = document.getElementById("frame");
+
+  if (!document.fullscreenElement) {
+    frame.requestFullscreen();
+  } else {
+    document.exitFullscreen();
+  }
+}
+
+/* ADMIN */
+function openAdmin(){
+  document.getElementById("admin").style.display = "block";
+}
+
+function exitAdmin(){
+  document.getElementById("admin").style.display = "none";
+  document.getElementById("panel").style.display = "none";
+  document.getElementById("pass").value = "";
+}
+
+/* LOGIN */
+function login(){
+  if(document.getElementById("pass").value === "marshub"){
+    document.getElementById("panel").style.display = "block";
+    renderAdminList();
+  } else {
+    alert("Wrong password");
+  }
+}
+
+/* ADD FROM FOLDER */
+function add(){
+
+  const title = document.getElementById("title").value;
+  const file = document.getElementById("file").files[0];
+  const thumb = document.getElementById("thumb").value;
+  const cat = document.getElementById("cat").value;
+
+  if(!title || !file){
+    alert("Select file + title");
+    return;
+  }
+
+  // 📁 THIS IS THE KEY PART
+  const url = URL.createObjectURL(file);
+
+  items.push({
+    title,
+    url,
+    img: thumb,
+    cat
+  });
+
+  save();
+  render();
+  renderAdminList();
+
+  alert("Added from folder!");
+}
+
+/* DELETE */
+function del(index){
+  items.splice(index, 1);
+  save();
+  render();
+  renderAdminList();
+}
+
+/* ADMIN LIST */
+function renderAdminList(){
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+
+  items.forEach((item, index)=>{
+    let div = document.createElement("div");
+    div.style.display="flex";
+    div.style.justifyContent="space-between";
+    div.style.background="#222";
+    div.style.margin="5px 0";
+    div.style.padding="5px";
+
+    div.innerHTML = `
+      ${item.title} (${item.cat})
+      <button onclick="del(${index})" style="background:red;color:white;">Delete</button>
+    `;
+
+    list.appendChild(div);
+  });
+}
+
+/* INIT */
+render();
+
+</script>
+
+</body>
+</html>
